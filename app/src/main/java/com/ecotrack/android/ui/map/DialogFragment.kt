@@ -10,20 +10,24 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.DialogFragment
 import androidx.navigation.fragment.findNavController
-import com.ecotrack.android.R
+import com.ecotrack.android.ui.map.MapFragment
 
 class MarkerDetailsFragment : DialogFragment() {
     private var trashcanId: Long? = null // Updated to Long
     private var trashType: String? = null
     private var fillinglevel: Int? = null
+    private var latitude: Double? = null
+    private var longitude: Double? = null
 
     companion object {
-        fun newInstance(trashcanId: Long, trashType: String, fillinglevel: Int): MarkerDetailsFragment {
+        fun newInstance(trashcanId: Long, trashType: String, fillinglevel: Int, latitude: Double, longitude: Double): MarkerDetailsFragment {
             val fragment = MarkerDetailsFragment()
             val args = Bundle()
             args.putLong("trashcanId", trashcanId)
             args.putString("trashType", trashType)
             args.putInt("fillinglevel", fillinglevel)
+            args.putDouble("latitude", latitude)
+            args.putDouble("longitude", longitude)
             fragment.arguments = args
             return fragment
         }
@@ -35,6 +39,8 @@ class MarkerDetailsFragment : DialogFragment() {
         trashcanId = arguments?.getLong("trashcanId", -1L)
         trashType = arguments?.getString("trashType")
         fillinglevel = arguments?.getInt("fillinglevel")
+        latitude = arguments?.getDouble("latitude")
+        longitude = arguments?.getDouble("longitude")
         setStyle(STYLE_NORMAL, android.R.style.Theme_Translucent_NoTitleBar)
     }
 
@@ -52,23 +58,31 @@ class MarkerDetailsFragment : DialogFragment() {
         val sendReportButton: Button = view.findViewById(R.id.send_report)
 
         trashTypeTextView.text = trashType
-        fillingLevelTextView.text = "Filling Level: $fillinglevel%"
+        fillingLevelTextView.text = "Livello di riempimento: $fillinglevel%"
 
         closeButton.setOnClickListener {
             dismiss()
         }
 
+        // Import method from Fragment
         findPathButton.setOnClickListener {
-            Toast.makeText(requireContext(), "Find Path button clicked", Toast.LENGTH_SHORT).show()
+            val fragments = parentFragmentManager.fragments
+            val mapFragment = fragments.find { it is MapFragment } as? MapFragment
+            mapFragment?.let {
+                it.calculateRoute(latitude, longitude)
+            } ?: run {
+                Toast.makeText(requireContext(), "Errore nel calcolo rotta", Toast.LENGTH_SHORT).show()
+            }
+            dismiss()
         }
 
+        // Send report method
         sendReportButton.setOnClickListener {
             val bundle = Bundle()
             bundle.putLong("trashcanId", trashcanId ?: -1L) // Ensure correct Long type
             findNavController().navigate(R.id.action_markerDetails_to_formFragment, bundle)
             dismiss()
         }
-
         return view
     }
 
