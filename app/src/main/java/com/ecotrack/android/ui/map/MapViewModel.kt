@@ -1,12 +1,15 @@
 package com.ecotrack.android.ui.map
 
 import android.util.Log
+import android.widget.Toast
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import com.ecotrack.android.MainActivity
 import com.google.android.gms.maps.model.LatLng
 import com.ecotrack.android.services.RetrofitClient
 import model.Trashcan
+import model.TrashcanApiResponse
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
@@ -34,7 +37,9 @@ class MapViewModel : ViewModel() {
     val trashcans: LiveData<List<Trashcan>> get() = _trashcans
 
 
-    init { // Called when the ViewModel is instantiated
+    init {
+
+        // Called when the ViewModel is instantiated
         // Initialize with markers from JSON data
         /* _markers.value = listOf(
             MarkerData(id = 1L, position = LatLng(40.832848, 16.553611), fillinglevel = 95, trashType = "Plastica"),
@@ -59,7 +64,7 @@ class MapViewModel : ViewModel() {
             MarkerData(id = 20L, position = LatLng(40.835482, 16.551016), fillinglevel = 44, trashType = "Vetro")
         ) */
 
-        _markers.value = listOf(
+       /* _markers.value = listOf(
             MarkerData(id = 1L, position = LatLng(41.127926, 16.868977), fillinglevel = 95, trashType = "Plastica"),
             MarkerData(id = 2L, position = LatLng(41.123071, 16.869212), fillinglevel = 96, trashType = "Indifferenziato"),
             MarkerData(id = 3L, position = LatLng(41.120623, 16.881238), fillinglevel = 1, trashType = "Indifferenziato"),
@@ -110,51 +115,60 @@ class MapViewModel : ViewModel() {
             MarkerData(id = 48L, position = LatLng(41.118749, 16.874972), fillinglevel = 40, trashType = "Organico"),
             MarkerData(id = 49L, position = LatLng(41.123186, 16.875461), fillinglevel = 14, trashType = "Indifferenziato"),
             MarkerData(id = 50L, position = LatLng(41.119483, 16.871983), fillinglevel = 19, trashType = "Carta")
-        )
+        )*/
+
 
     }
 
 
 
     fun loadTrashcans() {
+        val appContext = MainActivity.getAppContext() // Retrieve the application context
+
+        // Show a toast to indicate the start of the API call
+        Toast.makeText(appContext, "Loading trashcans...", Toast.LENGTH_SHORT).show()
+
         val apiService = RetrofitClient.instance // Instance of the Retrofit service interface TrashcanService
-        apiService.getAllTrashcans().enqueue(object : Callback<List<Trashcan>> {
+        apiService.getAllTrashcans().enqueue(object : Callback<TrashcanApiResponse> {
 
-            override fun onResponse(call: Call<List<Trashcan>>, response: Response<List<Trashcan>>) {
-
+            override fun onResponse(call: Call<TrashcanApiResponse>, response: Response<TrashcanApiResponse>) {
                 if (response.isSuccessful) {
-                    val trashcans = response.body()
-                    Log.d("API_SUCCESS", "Response: $trashcans")
-                    println("Response: $trashcans")
+                    val trashcanApiResponse = response.body()
+                    val trashcans = trashcanApiResponse?.response // Access the "response" field
+                    Log.d("API_SUCCESS", "Trashcans: $trashcans")
 
                     trashcans?.let {
-                        _trashcans.value = it // Update LiveData for trashcans with the new data
+                        _trashcans.value = it // Update LiveData for trashcans
 
                         // Update markers with trashcan data
-                        val trashcanMarkers = it.map { trashcan ->
-                            MarkerData(
-                                id = trashcan.id,
-                                position = LatLng(trashcan.latitude, trashcan.longitude),
-                                fillinglevel = trashcan.fillinglevel,
-                                trashType = trashcan.trashType
-                            )
-                        }
+                        val trashcanMarkers = listOf(*it.map { trashcan -> MarkerData(id = trashcan.id, position = LatLng(trashcan.latitude, trashcan.longitude),  fillinglevel = trashcan.fillingLevel, trashType = trashcan.trashType) }.toTypedArray())
+                        _markers.value = trashcanMarkers // Update the markers with the new trashcan data
 
-                        _markers.value = trashcanMarkers // We update the markers with the new trashcan data
                     }
-                } else {
-                    println("Error: ${response.code()} - ${response.message()}")
-                    Log.e("API_ERROR", "Error: ${response.code()} - ${response.message()}")
 
+                    // Show a toast to indicate successful data retrieval
+                    Toast.makeText(appContext, "Trashcans loaded successfully!", Toast.LENGTH_SHORT).show()
+
+                } else {
+                    val errorMessage = "Error: ${response.code()} - ${response.message()}"
+                    Log.e("API_ERROR", errorMessage)
+
+                    // Show a toast to indicate an error occurred
+                    Toast.makeText(appContext, "Failed to load trashcans: $errorMessage", Toast.LENGTH_LONG).show()
                 }
             }
 
-            override fun onFailure(call: Call<List<Trashcan>>, t: Throwable) {
-                println("Failure: ${t.message}")
-                Log.e("API_ERROR", "Failure: ${t.message}")
+            override fun onFailure(call: Call<TrashcanApiResponse>, t: Throwable) {
+                val failureMessage = "Failure: ${t.message}"
+                Log.e("API_ERROR", failureMessage)
+
+                // Show a toast to indicate a failure
+                Toast.makeText(appContext, "Error loading trashcans: ${t.message}", Toast.LENGTH_LONG).show()
             }
         })
     }
+
+
 
     // Update user location
     fun updateUserLocation(location: LatLng) {

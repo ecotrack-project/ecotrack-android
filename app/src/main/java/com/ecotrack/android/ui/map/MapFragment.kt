@@ -15,6 +15,7 @@ import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import androidx.navigation.fragment.findNavController
 import com.android.volley.toolbox.StringRequest
 import com.android.volley.toolbox.Volley
 import com.ecotrack.android.MarkerDetailsFragment
@@ -37,6 +38,7 @@ import com.google.android.gms.maps.model.Polyline
 import com.google.maps.android.PolyUtil
 import org.json.JSONException
 import org.json.JSONObject
+
 
 class MapFragment : Fragment(), OnMapReadyCallback {
 
@@ -86,14 +88,16 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         }
 
         // Set the OnMarkerClickListener
-        googleMap?.setOnMarkerClickListener { marker ->
-            handleMarkerClick(marker)
+        googleMap?.setOnMarkerClickListener { marker -> handleMarkerClick(marker)
             true // Return true to consume the event
         }
 
+        // Trigger data loading in ViewModel
+        viewModel.loadTrashcans()
+
+        //observeTrashcans()
         // Observe ViewModel data for markers and trashcans
         observeMarkers()
-        observeTrashcans()
 
     }
 
@@ -105,7 +109,8 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         // Move the camera to the user's location if available
         fusedLocationClient.lastLocation.addOnSuccessListener { location ->
             location?.let {
-                val userLatLng = LatLng(it.latitude, it.longitude)
+                //val userLatLng = LatLng(it.latitude, it.longitude)
+                val userLatLng = LatLng(45.06365, 7.66030)
 
                 this.userPos = userLatLng
 
@@ -142,16 +147,28 @@ class MapFragment : Fragment(), OnMapReadyCallback {
                 val icon = BitmapDescriptorFactory.fromBitmap(scaledIcon)
 
                 googleMap?.addMarker(
-                    MarkerOptions()
-                        .position(markerData.position)
-                        .title("Tipo: ${markerData.trashType}")
-                        .icon(icon)
-                )?.let { marker ->
+                    MarkerOptions().position(markerData.position).title("Tipo: ${markerData.trashType}").icon(icon))?.let { marker ->
                     markerDataMap[marker] = markerData
                 }
             }
         }
     }
+
+
+    // Marker view
+    private fun observeTrashcans() {
+        // Observe trashcan data from ViewModel
+        viewModel.trashcans.observe(viewLifecycleOwner) { trashcans ->
+            trashcans.forEach { trashcan ->
+                // Add a marker for each trashcan
+                val position = LatLng(trashcan.latitude, trashcan.longitude)
+                googleMap?.addMarker(MarkerOptions().position(position).title("Trashcan ID: ${trashcan.id}"))
+            }
+        }
+    }
+
+
+
 
     // Variabile globale per la polilinea
     private var currentPolyline: Polyline? = null
@@ -221,24 +238,11 @@ class MapFragment : Fragment(), OnMapReadyCallback {
         googleMap?.moveCamera(CameraUpdateFactory.newLatLngZoom(position, zoomLevel))
     }
 
-    // Marker view
-    private fun observeTrashcans() {
-        // Observe trashcan data from ViewModel
-        viewModel.trashcans.observe(viewLifecycleOwner) { trashcans ->
-            trashcans.forEach { trashcan ->
-                // Add a marker for each trashcan
-                val position = LatLng(trashcan.latitude, trashcan.longitude)
-                googleMap?.addMarker(
-                    MarkerOptions()
-                        .position(position)
-                        .title("Trashcan ID: ${trashcan.id}")
-                )
-            }
-        }
 
-        // Trigger data loading in ViewModel
-        viewModel.loadTrashcans()
-    }
+
+
+
+
 
     // Position
     @Deprecated("Deprecated in Java")
@@ -263,6 +267,10 @@ class MapFragment : Fragment(), OnMapReadyCallback {
             dialogFragment.show(parentFragmentManager, "MarkerDetailsFragment")
         }
     }
+
+
+
+
 
     // Default methods for lifecycle of MapView
     override fun onResume() {
